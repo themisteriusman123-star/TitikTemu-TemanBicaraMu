@@ -150,3 +150,82 @@ class GeminiProvider:
             raise ProviderError("Tidak dapat terhubung ke layanan Gemini.", 503) from err
         except TimeoutError as err:
             raise ProviderError("Koneksi streaming Gemini terputus karena timeout.", 504) from err
+
+    def synthesize_speech(
+        self,
+        text: str,
+        voice: str = "Aoede",
+        tts_model: str = "gemini-3.8-flash-lite-tts",
+    ) -> tuple[bytes, str]:
+        """Generate natural neural speech via Gemini REST TTS (works on serverless HTTP)."""
+        import base64
+        import io
+        import re
+        import wave
+
+        if not self.is_configured():
+            raise ProviderError("GEMINI_API_KEY belum diatur di server.", 503)
+
+        clean = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]+", "", text or "").strip()
+        clean = re.sub(r"\s+", " ", clean)[:650]
+        if not clean:
+            raise ProviderError("Teks suara kosong.", 400)
+
+        safe_model = quote(tts_model, safe="-._")
+        url = f"{GEMINI_API_BASE}/{safe_model}:generateContent"
+        prompt = (
+            "Ucapkan kalimat berikut dengan suara yang sangat lembut (soft), hangat, tenang, "
+            "dan natural seperti teman dekat di Indonesia yang sedang menemani ngobrol santai:\n"
+            f"{clean}"
+        )
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {
+                    "voiceConfig": {
+                        "prebuiltVoiceConfig": {"voiceName": voice}
+                    }
+                },
+            },
+        }
+        req = Request(
+            url,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json; charset=utf-8",
+                "x-goog-api-key": self.api_key,
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(req, timeout=25) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except HTTPError as err:
+            raise _map_http_error(err) from err
+        except URLError as err:
+            raise ProviderError("Tidak dapat terhubung ke layanan suara Gemini.", 503) from err
+        except TimeoutError as err:
+            raise ProviderError("Suara Gemini terlalu lama merespons.", 504) from err
+
+        candidates = data.get("candidates") or []
+        parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+        inline = None
+        for p in parts:
+            if isinstance(p, dict) and p.get("inlineData", {}).get("data"):
+                inline = p["inlineData"]
+                break
+        if not inline:
+            raise ProviderError("Gemini tidak mengembalikan audio.", 502)
+
+        audio_bytes = base64.b64decode(inline["data"])
+        mime = str(inline.get("mimeType", "audio/wav"))
+        if "l16" in mime.lower() or "pcm" in mime.lower():
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(24000)
+                wf.writeframes(audio_bytes)
+            return buf.getvalue(), "audio/wav"
+        return audio_bytes, mime.split(";", 1)[0] or "audio/wav"

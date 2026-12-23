@@ -33,8 +33,9 @@ class Settings:
         self.gemini_model = get("GEMINI_MODEL", "gemini-3.5-flash-lite")
         self.gemini_timeout = int(get("GEMINI_TIMEOUT", "45") or "45")
 
-        # Gemini Live Voice API (real-time audio WebSocket proxy)
+        # Gemini Live Voice API (real-time audio WebSocket proxy) & REST TTS fallback
         self.gemini_live_model = get("GEMINI_LIVE_MODEL", "gemini-2.5-flash-native-audio-latest")
+        self.gemini_tts_model = get("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")
         self.gemini_live_voice = get("GEMINI_LIVE_VOICE", "Aoede")
         self.live_ws_port = int(get("LIVE_WS_PORT", str(self.port + 1)) or str(self.port + 1))
 

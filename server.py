@@ -7,7 +7,7 @@ import time
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 import uvicorn
 
 from backend.config import settings
@@ -182,6 +182,42 @@ def _extract_bearer(request: Request) -> str:
 def _require_facilitator(request: Request) -> str | None:
     token = _extract_bearer(request)
     return STORE.verify_session(token)
+
+
+@app.post("/api/tts")
+async def api_tts(request: Request):
+    if not RATE_LIMITER.allow(_client_ip(request)):
+        return JSONResponse(
+            {"error": "Batas permintaan suara tercapai. Coba lagi sebentar."},
+            status_code=429,
+        )
+    try:
+        payload = json.loads((await request.body()).decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JSONResponse({"error": "Format JSON tidak valid."}, status_code=400)
+
+    text = str(payload.get("text", "")).strip()[:650]
+    if not text:
+        return JSONResponse({"error": "Teks kosong."}, status_code=400)
+
+    if not ROUTER.gemini.is_configured():
+        return JSONResponse({"error": "Gemini TTS belum aktif."}, status_code=503)
+
+    try:
+        audio_bytes, mime = ROUTER.gemini.synthesize_speech(
+            text=text,
+            voice=settings.gemini_live_voice,
+            tts_model=settings.gemini_tts_model,
+        )
+        return Response(
+            content=audio_bytes,
+            media_type=mime,
+            headers={"Cache-Control": "no-store"},
+        )
+    except ProviderError as err:
+        return JSONResponse({"error": str(err)}, status_code=err.status_code)
+    except Exception:
+        return JSONResponse({"error": "Gagal membuat suara Timu."}, status_code=500)
 
 
 @app.post("/api/summary/generate")

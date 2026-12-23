@@ -1,0 +1,18 @@
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+.DS_Store
+__pycache__
+*.pyc
+*.log
+*.zip
+netlify-public/
+WhatsApp Image *.jpeg
+mascot-sun.jpeg
+mascot-sun-transparent.png
+ROADMAP.md
+README.md
+backend/data/*.db
+backend/data/*.db-*

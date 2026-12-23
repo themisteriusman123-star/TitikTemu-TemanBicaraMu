@@ -1,0 +1,12 @@
+.env
+.DS_Store
+__pycache__/
+*.pyc
+*.log
+*.zip
+netlify-public/
+WhatsApp Image *.jpeg
+mascot-sun.jpeg
+mascot-sun-transparent.png
+backend/data/*.db
+backend/data/*.db-*

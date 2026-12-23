@@ -53,7 +53,10 @@ class Settings:
         # Temporary facilitator dashboard credentials (override in .env)
         self.facilitator_username = get("FACILITATOR_USERNAME", "fasilitator")
         self.facilitator_password = get("FACILITATOR_PASSWORD", "titiktemu2026")
-        self.db_path = ROOT_DIR / "backend" / "data" / "titik_temu.db"
+        if os.environ.get("VERCEL"):
+            self.db_path = Path("/tmp/titik_temu.db")
+        else:
+            self.db_path = ROOT_DIR / "backend" / "data" / "titik_temu.db"
 
         # Static frontend directory (uses public/ when available, otherwise root)
         public_dir = ROOT_DIR / "public"

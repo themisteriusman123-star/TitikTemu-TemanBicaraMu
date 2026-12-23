@@ -27,7 +27,11 @@ except ImportError:  # pragma: no cover
     websockets = None
 
 
+import os
+
 def is_live_supported(cfg: Settings) -> bool:
+    if os.environ.get("VERCEL"):
+        return False
     return bool(websockets is not None and cfg.ai_provider == "gemini" and cfg.gemini_api_key)
 
 
